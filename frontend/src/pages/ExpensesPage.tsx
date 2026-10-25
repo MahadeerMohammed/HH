@@ -9,6 +9,7 @@ import { SectionCard } from "../components/SectionCard";
 import { WorkspacePage } from "../components/WorkspacePage";
 import { useAuth } from "../contexts/AuthContext";
 import { formatCurrency, formatDate } from "../lib/formatters";
+import { clearFinanceListFilter, readFinanceListFilter, saveFinanceListFilter } from "../lib/financeListFilterStorage";
 import type { ExpenseCategory, ExpenseEntry, PagedResponse, Room } from "../types";
 
 const initialPageState = {
@@ -22,12 +23,13 @@ const initialPageState = {
 
 export const ExpensesPage = () => {
   const { apiRequest } = useAuth();
+  const [savedFilter] = useState(() => readFinanceListFilter("expenses"));
   const [expenses, setExpenses] = useState<ExpenseEntry[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filterPeriod, setFilterPeriod] = useState<FinanceFilterPeriod>("daily");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [filterPeriod, setFilterPeriod] = useState<FinanceFilterPeriod>(savedFilter.period);
+  const [fromDate, setFromDate] = useState(savedFilter.fromDate);
+  const [toDate, setToDate] = useState(savedFilter.toDate);
   const [pageState, setPageState] = useState(initialPageState);
   const [expenseDialogMode, setExpenseDialogMode] = useState<"create" | "edit" | null>(null);
   const [selectedExpense, setSelectedExpense] = useState<ExpenseEntry | null>(null);
@@ -97,10 +99,12 @@ export const ExpensesPage = () => {
   }, [apiRequest]);
 
   const handleApplyFilter = () => {
+    saveFinanceListFilter("expenses", { period: filterPeriod, fromDate, toDate });
     void loadData(0);
   };
 
   const handleResetFilter = () => {
+    clearFinanceListFilter("expenses");
     setFilterPeriod("daily");
     setFromDate("");
     setToDate("");
@@ -170,7 +174,7 @@ export const ExpensesPage = () => {
               onError={setError}
               onSuccess={setSuccess}
             />
-            <IonButton className="page-filter-button" fill="outline" color="dark" onClick={() => setFilterOpen(true)}>
+            <IonButton className="page-filter-button" fill="outline" color="dark" onClick={() => setFilterOpen((open) => !open)}>
               <IonIcon icon={filterOutline} slot="start" />
               Filter
             </IonButton>
@@ -187,7 +191,7 @@ export const ExpensesPage = () => {
           </>
         ) : null}
     >
-      <SectionCard>
+      <div className="finance-filter-anchor">
         <FinanceListFilter
           period={filterPeriod}
           fromDate={fromDate}
@@ -206,44 +210,47 @@ export const ExpensesPage = () => {
           onReset={handleResetFilter}
           onPageChange={handlePageChange}
         />
-        {loading ? (
-          <div className="centered-state centered-state--small">Loading expenses...</div>
-        ) : expenses.length === 0 ? (
-          <div className="centered-state centered-state--small">No expenses found.</div>
-        ) : (
-          <div className="table-shell">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Category</th>
-                  <th>Vendor</th>
-                  <th>Room</th>
-                  <th>Amount</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {expenses.map((expense) => (
-                  <tr key={expense.id}>
-                    <td data-label="Date">{formatDate(expense.expenseDate)}</td>
-                    <td data-label="Category">{expense.category.replace("_", " ")}</td>
-                    <td data-label="Vendor">{expense.vendorName}</td>
-                    <td data-label="Room">{expense.roomNumber ?? "Property"}</td>
-                    <td data-label="Amount">{formatCurrency(expense.amount)}</td>
-                    <td data-label="Actions" className="table-actions">
-                      <button type="button" className="table-action-button" onClick={() => startEditing(expense)}>
-                        <IonIcon icon={createOutline} aria-hidden="true" />
-                        Edit
-                      </button>
-                    </td>
+
+        <SectionCard>
+          {loading ? (
+            <div className="centered-state centered-state--small">Loading expenses...</div>
+          ) : expenses.length === 0 ? (
+            <div className="centered-state centered-state--small">No expenses found.</div>
+          ) : (
+            <div className="table-shell">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Category</th>
+                    <th>Vendor</th>
+                    <th>Room</th>
+                    <th>Amount</th>
+                    <th>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </SectionCard>
+                </thead>
+                <tbody>
+                  {expenses.map((expense) => (
+                    <tr key={expense.id}>
+                      <td data-label="Date">{formatDate(expense.expenseDate)}</td>
+                      <td data-label="Category">{expense.category.replace("_", " ")}</td>
+                      <td data-label="Vendor">{expense.vendorName}</td>
+                      <td data-label="Room">{expense.roomNumber ?? "Property"}</td>
+                      <td data-label="Amount">{formatCurrency(expense.amount)}</td>
+                      <td data-label="Actions" className="table-actions">
+                        <button type="button" className="table-action-button" onClick={() => startEditing(expense)}>
+                          <IonIcon icon={createOutline} aria-hidden="true" />
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </SectionCard>
+      </div>
       <ModalDialog
         isOpen={!!expenseDialogMode}
         title={expenseDialogMode === "edit" ? "Edit Expense" : "Create Expense"}

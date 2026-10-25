@@ -182,11 +182,11 @@ public class FinanceService {
             entry.setCheckingOut(request.checkingOut());
             
             entriesToSave.add(entry);
-            room.setStatus(request.checkingOut() ? RoomStatus.AVAILABLE : RoomStatus.OCCUPIED);
         }
 
-        return revenueEntryRepository.saveAll(entriesToSave)
-            .stream()
+        List<RevenueEntry> savedEntries = revenueEntryRepository.saveAll(entriesToSave);
+        processedRoomIds.forEach(this::syncRoomStatusFromRevenueHistory);
+        return savedEntries.stream()
             .map(this::toRevenueResponse)
             .toList();
     }
@@ -510,12 +510,9 @@ public class FinanceService {
             return;
         }
 
-        List<RevenueEntry> roomRevenueHistory = revenueEntryRepository.findByRoomIdOrderByCreatedAtDesc(roomId);
-        if (roomRevenueHistory.isEmpty() || roomRevenueHistory.get(0).isCheckingOut()) {
-            room.setStatus(RoomStatus.AVAILABLE);
-            return;
-        }
-        room.setStatus(RoomStatus.OCCUPIED);
+        room.setStatus(revenueEntryRepository.existsByRoom_IdAndCheckingOutFalse(roomId)
+            ? RoomStatus.OCCUPIED
+            : RoomStatus.AVAILABLE);
     }
 
     private String csv(String value) {

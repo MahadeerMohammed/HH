@@ -1,5 +1,5 @@
-import { IonButton, IonContent, IonHeader, IonIcon, IonModal, IonTitle, IonToolbar } from "@ionic/react";
-import { filterOutline } from "ionicons/icons";
+import { IonButton, IonIcon } from "@ionic/react";
+import { eyeOutline, filterOutline } from "ionicons/icons";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ExcelTransferPanel } from "../components/ExcelTransferPanel";
@@ -10,6 +10,7 @@ import { SectionCard } from "../components/SectionCard";
 import { WorkspacePage } from "../components/WorkspacePage";
 import { useAuth } from "../contexts/AuthContext";
 import { formatCurrency, formatDate } from "../lib/formatters";
+import { clearFinanceListFilter, readFinanceListFilter, saveFinanceListFilter } from "../lib/financeListFilterStorage";
 import { NewRoomBookingPage } from "./NewRoomBookingPage";
 import type { PagedResponse, RevenueEntry } from "../types";
 
@@ -36,11 +37,12 @@ const initialPageState = {
 
 export const RevenuePage = () => {
   const { apiRequest } = useAuth();
+  const [savedFilter] = useState(() => readFinanceListFilter("revenue"));
   const [entries, setEntries] = useState<RevenueEntry[]>([]);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filterPeriod, setFilterPeriod] = useState<FinanceFilterPeriod>("daily");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [filterPeriod, setFilterPeriod] = useState<FinanceFilterPeriod>(savedFilter.period);
+  const [fromDate, setFromDate] = useState(savedFilter.fromDate);
+  const [toDate, setToDate] = useState(savedFilter.toDate);
   const [pageState, setPageState] = useState(initialPageState);
   const [selectedBooking, setSelectedBooking] = useState<ConsolidatedBooking | null>(null);
   const [bookingDialogMode, setBookingDialogMode] = useState<"create" | "edit" | null>(null);
@@ -100,10 +102,12 @@ export const RevenuePage = () => {
   }, [filterPeriod]);
 
   const handleApplyFilter = () => {
+    saveFinanceListFilter("revenue", { period: filterPeriod, fromDate, toDate });
     void loadData(0);
   };
 
   const handleResetFilter = () => {
+    clearFinanceListFilter("revenue");
     setFilterPeriod("daily");
     setFromDate("");
     setToDate("");
@@ -196,7 +200,7 @@ export const RevenuePage = () => {
             onError={setError}
             onSuccess={setSuccess}
           />
-          <IonButton className="page-filter-button" fill="outline" color="dark" onClick={() => setFilterOpen(true)}>
+          <IonButton className="page-filter-button" fill="outline" color="dark" onClick={() => setFilterOpen((open) => !open)}>
             <IonIcon icon={filterOutline} slot="start" />
             Filter
           </IonButton>
@@ -212,14 +216,7 @@ export const RevenuePage = () => {
         </>
       ) : null}
     >
-      <div className="metrics-grid">
-        <MetricCard label="Guest Stays" value={String(consolidatedBookings.length)} />
-        <MetricCard label="Total Room Days" value={String(totalRentDays)} />
-        <MetricCard label="Gross Revenue" value={formatCurrency(totalGrossRevenue)} tone="success" />
-        <MetricCard label="Avg Stay Value" value={formatCurrency(averageBookingValue)} />
-      </div>
-
-      <SectionCard>
+      <div className="finance-filter-anchor">
         <FinanceListFilter
           period={filterPeriod}
           fromDate={fromDate}
@@ -238,6 +235,16 @@ export const RevenuePage = () => {
           onReset={handleResetFilter}
           onPageChange={handlePageChange}
         />
+
+        <div className="metrics-grid">
+          <MetricCard label="Guest Stays" value={String(consolidatedBookings.length)} />
+          <MetricCard label="Total Room Days" value={String(totalRentDays)} />
+          <MetricCard label="Gross Revenue" value={formatCurrency(totalGrossRevenue)} tone="success" />
+          <MetricCard label="Avg Stay Value" value={formatCurrency(averageBookingValue)} />
+        </div>
+      </div>
+
+      <SectionCard>
         {loading ? (
           <div className="centered-state centered-state--small">Loading revenue...</div>
         ) : consolidatedBookings.length === 0 ? (
@@ -258,9 +265,18 @@ export const RevenuePage = () => {
               <tbody>
                 {consolidatedBookings.map((booking) => (
                   <tr key={booking.bookingGroupId}>
-                    <td data-label="Guest">
+                    <td data-label="Guest" className="revenue-booking-guest">
                       <strong>{booking.guestName}</strong>
                       <small>{booking.mobileNumber}</small>
+                      <button
+                        type="button"
+                        className="table-action-button table-action-button--icon revenue-booking-view"
+                        onClick={() => setSelectedBooking(booking)}
+                        aria-label={`View booking details for ${booking.guestName}`}
+                        title="View details"
+                      >
+                        <IonIcon icon={eyeOutline} aria-hidden="true" />
+                      </button>
                     </td>
                     <td data-label="Rooms">{booking.rooms.join(", ")}</td>
                     <td data-label="Status">
@@ -273,9 +289,6 @@ export const RevenuePage = () => {
                       <strong>{formatCurrency(booking.totalRevenue)}</strong>
                     </td>
                     <td className="table-actions" data-label="Actions">
-                      <button type="button" className="table-action-button" onClick={() => setSelectedBooking(booking)}>
-                        View
-                      </button>
                       <button
                         type="button"
                         className="table-action-button"
@@ -317,74 +330,79 @@ export const RevenuePage = () => {
         />
       </ModalDialog>
 
-      <IonModal isOpen={!!selectedBooking} onDidDismiss={() => setSelectedBooking(null)}>
-        <IonHeader>
-          <IonToolbar>
-            <IonTitle>Stay Details - {selectedBooking?.guestName}</IonTitle>
-            <IonButton slot="end" fill="clear" onClick={() => setSelectedBooking(null)}>Close</IonButton>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent className="ion-padding">
-          <div className="page-stack">
-            <SectionCard title="Guest Information">
-              <div className="form-grid">
-                <div className="field"><span>Name</span><strong>{selectedBooking?.guestName}</strong></div>
-                <div className="field"><span>Mobile</span><strong>{selectedBooking?.mobileNumber}</strong></div>
-                <div className="field"><span>Aadhar</span><strong>{selectedBooking?.entries[0]?.aadharNumber}</strong></div>
-                <div className="field"><span>Check-in</span><strong>{formatDate(selectedBooking?.entries[0]?.checkInDate ?? "")} {selectedBooking?.entries[0]?.checkInTime}</strong></div>
+      <ModalDialog
+        isOpen={!!selectedBooking}
+        title={`Stay Details${selectedBooking ? ` - ${selectedBooking.guestName}` : ""}`}
+        onClose={() => setSelectedBooking(null)}
+        size="wide"
+      >
+        <div className="page-stack">
+          <SectionCard title="Guest Information">
+            <div className="form-grid">
+              <div className="field"><span>Name</span><strong>{selectedBooking?.guestName}</strong></div>
+              <div className="field"><span>Mobile</span><strong>{selectedBooking?.mobileNumber}</strong></div>
+              <div className="field"><span>Aadhar</span><strong>{selectedBooking?.entries[0]?.aadharNumber}</strong></div>
+              <div className="field"><span>Check-in</span><strong>{formatDate(selectedBooking?.entries[0]?.checkInDate ?? "")} {selectedBooking?.entries[0]?.checkInTime}</strong></div>
+              <div className="field">
+                <span>Status</span>
+                <strong>
+                  <span className={`status-pill ${selectedBooking?.status === "ACTIVE" ? "status-pill--occupied" : "status-pill--available"}`}>
+                    {selectedBooking?.status}
+                  </span>
+                </strong>
               </div>
-              <div className="field" style={{ marginTop: '1rem' }}>
-                <span>Address</span>
-                <p style={{ margin: 0 }}>{selectedBooking?.entries[0]?.address}</p>
-              </div>
-            </SectionCard>
+            </div>
+            <div className="field" style={{ marginTop: '1rem' }}>
+              <span>Address</span>
+              <p style={{ margin: 0 }}>{selectedBooking?.entries[0]?.address}</p>
+            </div>
+          </SectionCard>
 
-            <SectionCard title="Room Breakdown">
-              <div className="table-shell">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Room</th>
-                      <th>Period</th>
-                      <th>Days</th>
-                      <th>Rent</th>
-                      <th>Subtotal</th>
+          <SectionCard title="Room Breakdown">
+            <div className="table-shell">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Room</th>
+                    <th>Period</th>
+                    <th>Days</th>
+                    <th>Rent</th>
+                    <th>Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedBooking?.entries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td data-label="Room">
+                        <div className="room-detail-line">
+                          <strong>{entry.roomNumber}</strong>
+                          {selectedBooking.entries.length > 1 && entry.checkingOut ? (
+                            <span className="status-pill status-pill--available status-pill--compact">
+                              Checked Out
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td data-label="Period">
+                        {formatDate(entry.chargeFromDate)} to {formatDate(entry.rentUntilDate)}
+                      </td>
+                      <td data-label="Days">{entry.rentDays}</td>
+                      <td data-label="Rent">{formatCurrency(entry.roomRent)}</td>
+                      <td data-label="Subtotal">{formatCurrency(entry.grossRevenue)}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {selectedBooking?.entries.map((entry) => (
-                      <tr key={entry.id}>
-                        <td data-label="Room">
-                          <div className="room-detail-line">
-                            <strong>{entry.roomNumber}</strong>
-                            {selectedBooking.entries.length > 1 && entry.checkingOut ? (
-                              <span className="status-pill status-pill--available status-pill--compact">
-                                Checked Out
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td data-label="Period">
-                          {formatDate(entry.chargeFromDate)} to {formatDate(entry.rentUntilDate)}
-                        </td>
-                        <td data-label="Days">{entry.rentDays}</td>
-                        <td data-label="Rent">{formatCurrency(entry.roomRent)}</td>
-                        <td data-label="Subtotal">{formatCurrency(entry.grossRevenue)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={4} style={{ textAlign: 'right', padding: '1rem' }}><strong>Grand Total</strong></td>
-                      <td style={{ padding: '1rem' }}><strong>{formatCurrency(selectedBooking?.totalRevenue ?? 0)}</strong></td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </SectionCard>
-          </div>
-        </IonContent>
-      </IonModal>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={4} style={{ textAlign: 'right', padding: '1rem' }}><strong>Grand Total</strong></td>
+                    <td style={{ padding: '1rem' }}><strong>{formatCurrency(selectedBooking?.totalRevenue ?? 0)}</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </SectionCard>
+        </div>
+      </ModalDialog>
       <ConfirmDialog
         isOpen={!!deleteBookingId}
         title="Delete Booking"

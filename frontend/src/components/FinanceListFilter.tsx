@@ -1,4 +1,5 @@
-import { IonButton, IonIcon } from "@ionic/react";
+import { IonButton, IonDatetime, IonIcon } from "@ionic/react";
+import { useEffect, useRef, useState } from "react";
 import {
   calendarOutline,
   chevronBackOutline,
@@ -44,6 +45,13 @@ const periodLabels: Record<FinanceFilterPeriod, string> = {
   custom: "Date Range"
 };
 
+interface DatePickerPosition {
+  top: number;
+  left: number;
+  width: number;
+  placement: "above" | "below";
+}
+
 export const FinanceListFilter = ({
   period,
   fromDate,
@@ -60,6 +68,62 @@ export const FinanceListFilter = ({
   onPageChange
 }: FinanceListFilterProps) => {
   const pageNumber = pageState.totalPages === 0 ? 0 : pageState.page + 1;
+  const periodOptions = Object.entries(periodLabels) as Array<[FinanceFilterPeriod, string]>;
+  const [activeDatePicker, setActiveDatePicker] = useState<"from" | "to" | null>(null);
+  const [datePickerPosition, setDatePickerPosition] = useState<DatePickerPosition | null>(null);
+  const fromDateButtonRef = useRef<HTMLButtonElement>(null);
+  const toDateButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setActiveDatePicker(null);
+      setDatePickerPosition(null);
+    }
+  }, [open]);
+
+  const toggleDatePicker = (target: "from" | "to", trigger: HTMLButtonElement | null) => {
+    if (!trigger) {
+      return;
+    }
+
+    if (activeDatePicker === target) {
+      setActiveDatePicker(null);
+      setDatePickerPosition(null);
+      return;
+    }
+
+    const rect = trigger.getBoundingClientRect();
+    const gap = 8;
+    const calendarHeight = 360;
+    const calendarWidth = Math.min(Math.max(rect.width, 300), window.innerWidth - 24);
+    const left = Math.min(Math.max(12, rect.left), window.innerWidth - calendarWidth - 12);
+    const opensBelow = window.innerHeight - rect.bottom >= calendarHeight + gap || rect.top < calendarHeight + gap;
+    const top = opensBelow ? rect.bottom + gap : Math.max(12, rect.top - calendarHeight - gap);
+
+    setActiveDatePicker(target);
+    setDatePickerPosition({
+      top,
+      left,
+      width: calendarWidth,
+      placement: opensBelow ? "below" : "above"
+    });
+  };
+
+  const handleDateChange = (target: "from" | "to", value: string | string[] | null | undefined) => {
+    const selectedValue = Array.isArray(value) ? value[0] : value;
+    if (!selectedValue) {
+      return;
+    }
+
+    const selectedDate = selectedValue.slice(0, 10);
+    if (target === "from") {
+      onFromDateChange(selectedDate);
+    } else {
+      onToDateChange(selectedDate);
+    }
+    setActiveDatePicker(null);
+    setDatePickerPosition(null);
+  };
 
   return (
     <>
@@ -91,43 +155,95 @@ export const FinanceListFilter = ({
 
         {open ? (
           <div className="finance-list-filter__body">
-            <label className="field">
+            <div className="field">
               <span>List Range</span>
-              <select
-                value={period}
-                onChange={(event) => onPeriodChange(event.target.value as FinanceFilterPeriod)}
-                disabled={loading}
-              >
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
-                <option value="custom">Date Range</option>
-              </select>
-            </label>
+              <div className="finance-list-filter__periods" role="group" aria-label="List range">
+                {periodOptions.map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={["finance-list-filter__period", period === value ? "finance-list-filter__period--active" : ""]
+                      .filter(Boolean)
+                      .join(" ")}
+                    onClick={() => {
+                      onPeriodChange(value);
+                      if (value !== "custom") {
+                        setActiveDatePicker(null);
+                        setDatePickerPosition(null);
+                      }
+                    }}
+                    disabled={loading}
+                    aria-pressed={period === value}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <label className="field">
               <span>From Date</span>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(event) => onFromDateChange(event.target.value)}
-                disabled={loading || period !== "custom"}
-              />
+              <div className="finance-list-filter__date">
+                <button
+                  ref={fromDateButtonRef}
+                  type="button"
+                  className="finance-list-filter__date-button"
+                  onClick={() => toggleDatePicker("from", fromDateButtonRef.current)}
+                  disabled={loading || period !== "custom"}
+                  aria-expanded={activeDatePicker === "from"}
+                >
+                  <span>{fromDate || "Select date"}</span>
+                  <IonIcon icon={calendarOutline} aria-hidden="true" />
+                </button>
+              </div>
             </label>
 
             <label className="field">
               <span>To Date</span>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(event) => onToDateChange(event.target.value)}
-                disabled={loading || period !== "custom"}
-              />
+              <div className="finance-list-filter__date">
+                <button
+                  ref={toDateButtonRef}
+                  type="button"
+                  className="finance-list-filter__date-button"
+                  onClick={() => toggleDatePicker("to", toDateButtonRef.current)}
+                  disabled={loading || period !== "custom"}
+                  aria-expanded={activeDatePicker === "to"}
+                >
+                  <span>{toDate || "Select date"}</span>
+                  <IonIcon icon={calendarOutline} aria-hidden="true" />
+                </button>
+              </div>
             </label>
 
+            {activeDatePicker && datePickerPosition ? (
+              <div
+                className={[
+                  "finance-list-filter__calendar",
+                  `finance-list-filter__calendar--${datePickerPosition.placement}`
+                ].join(" ")}
+                style={{
+                  top: `${datePickerPosition.top}px`,
+                  left: `${datePickerPosition.left}px`,
+                  width: `${datePickerPosition.width}px`
+                }}
+              >
+                <IonDatetime
+                  presentation="date"
+                  value={activeDatePicker === "from" ? fromDate || undefined : toDate || undefined}
+                  showDefaultButtons={false}
+                  onIonChange={(event) => handleDateChange(activeDatePicker, event.detail.value)}
+                />
+              </div>
+            ) : null}
+
             <div className="finance-list-filter__actions">
-              <IonButton onClick={onApply} disabled={loading}>
+              <IonButton
+                onClick={() => {
+                  onApply();
+                  onOpenChange(false);
+                }}
+                disabled={loading}
+              >
                 <IonIcon icon={calendarOutline} slot="start" />
                 Apply
               </IonButton>
@@ -139,30 +255,30 @@ export const FinanceListFilter = ({
           </div>
         ) : null}
 
-        <footer className="finance-list-pagination">
-          <IonButton
-            fill="outline"
-            color="dark"
-            onClick={() => onPageChange(pageState.page - 1)}
-            disabled={loading || pageState.first || pageState.totalPages === 0}
-          >
-            <IonIcon icon={chevronBackOutline} slot="start" />
-            Prev
-          </IonButton>
-          <span>
-            Page {pageNumber} of {pageState.totalPages} | {pageState.totalElements} records
-          </span>
-          <IonButton
-            fill="outline"
-            color="dark"
-            onClick={() => onPageChange(pageState.page + 1)}
-            disabled={loading || pageState.last || pageState.totalPages === 0}
-          >
-            Next
-            <IonIcon icon={chevronForwardOutline} slot="end" />
-          </IonButton>
-        </footer>
       </section>
+      <footer className="finance-list-pagination">
+        <IonButton
+          fill="outline"
+          color="dark"
+          onClick={() => onPageChange(pageState.page - 1)}
+          disabled={loading || pageState.first || pageState.totalPages === 0}
+        >
+          <IonIcon icon={chevronBackOutline} slot="start" />
+          Prev
+        </IonButton>
+        <span>
+          Page {pageNumber} of {pageState.totalPages} | {pageState.totalElements} records
+        </span>
+        <IonButton
+          fill="outline"
+          color="dark"
+          onClick={() => onPageChange(pageState.page + 1)}
+          disabled={loading || pageState.last || pageState.totalPages === 0}
+        >
+          Next
+          <IonIcon icon={chevronForwardOutline} slot="end" />
+        </IonButton>
+      </footer>
     </>
   );
 };

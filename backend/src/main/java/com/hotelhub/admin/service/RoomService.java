@@ -1,11 +1,13 @@
 package com.hotelhub.admin.service;
 
 import com.hotelhub.admin.domain.Room;
+import com.hotelhub.admin.domain.RoomStatus;
 import com.hotelhub.admin.dto.imports.ImportResultResponse;
 import com.hotelhub.admin.dto.room.RoomRequest;
 import com.hotelhub.admin.dto.room.RoomResponse;
 import com.hotelhub.admin.exception.BadRequestException;
 import com.hotelhub.admin.exception.ResourceNotFoundException;
+import com.hotelhub.admin.repository.RevenueEntryRepository;
 import com.hotelhub.admin.repository.RoomRepository;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -21,12 +23,22 @@ import org.springframework.web.multipart.MultipartFile;
 public class RoomService {
 
     private final RoomRepository roomRepository;
+    private final RevenueEntryRepository revenueEntryRepository;
     private final ExcelTransferService excelTransferService;
 
+    @Transactional
     public List<RoomResponse> listRooms() {
         return roomRepository.findAllByActiveTrueOrderByRoomNumberAsc()
             .stream()
-            .map(this::toResponse)
+            .map(room -> {
+                RoomStatus expectedStatus = revenueEntryRepository.existsByRoom_IdAndCheckingOutFalse(room.getId())
+                    ? RoomStatus.OCCUPIED
+                    : RoomStatus.AVAILABLE;
+                if (room.getStatus() != expectedStatus) {
+                    room.setStatus(expectedStatus);
+                }
+                return toResponse(room);
+            })
             .toList();
     }
 
