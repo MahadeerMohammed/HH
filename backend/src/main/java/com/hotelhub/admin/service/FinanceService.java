@@ -5,6 +5,7 @@ import com.hotelhub.admin.domain.RevenueEntry;
 import com.hotelhub.admin.domain.Room;
 import com.hotelhub.admin.domain.RoomStatus;
 import com.hotelhub.admin.dto.finance.DashboardSummaryResponse;
+import com.hotelhub.admin.dto.finance.BookingCheckoutRequest;
 import com.hotelhub.admin.dto.finance.ExpenseRequest;
 import com.hotelhub.admin.dto.finance.ExpenseResponse;
 import com.hotelhub.admin.dto.finance.MonthlyTrendPointResponse;
@@ -56,6 +57,29 @@ public class FinanceService {
     @Transactional(readOnly = true)
     public List<RevenueEntryResponse> listRevenueEntries(LocalDate fromDate, LocalDate toDate) {
         return listRevenueEntities(fromDate, toDate).stream()
+            .map(this::toRevenueResponse)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RevenueEntryResponse> getActiveBookingRooms(UUID bookingGroupId) {
+        List<RevenueEntry> entries = revenueEntryRepository.findByBookingGroupId(bookingGroupId);
+        if (entries.isEmpty()) {
+            throw new ResourceNotFoundException("Revenue entry not found.");
+        }
+        return entries.stream()
+            .filter(entry -> !entry.isCheckingOut())
+            .map(this::toRevenueResponse)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RevenueEntryResponse> getRevenueBookingGroup(UUID bookingGroupId) {
+        List<RevenueEntry> entries = revenueEntryRepository.findByBookingGroupId(bookingGroupId);
+        if (entries.isEmpty()) {
+            throw new ResourceNotFoundException("Revenue entry not found.");
+        }
+        return entries.stream()
             .map(this::toRevenueResponse)
             .toList();
     }
@@ -117,6 +141,56 @@ public class FinanceService {
             .filter(roomId -> !updatedRoomIds.contains(roomId))
             .forEach(this::syncRoomStatusFromRevenueHistory);
         return responses;
+    }
+
+    @Transactional
+    public List<RevenueEntryResponse> checkoutBookingGroup(UUID bookingGroupId, BookingCheckoutRequest request) {
+        List<RevenueEntry> bookingEntries = revenueEntryRepository.findByBookingGroupId(bookingGroupId);
+        if (bookingEntries.isEmpty()) {
+            throw new ResourceNotFoundException("Revenue entry not found.");
+        }
+
+        Set<UUID> requestedRoomIds = new HashSet<>(request.roomIds());
+        if (requestedRoomIds.size() != request.roomIds().size()) {
+            throw new BadRequestException("Each room can be selected only once.");
+        }
+
+        List<RevenueEntry> activeBookingEntries = bookingEntries.stream()
+            .filter(entry -> !entry.isCheckingOut())
+            .toList();
+        Set<UUID> activeBookingRoomIds = activeBookingEntries.stream()
+            .map(entry -> entry.getRoom().getId())
+            .collect(java.util.stream.Collectors.toSet());
+        if (!activeBookingRoomIds.containsAll(requestedRoomIds)) {
+            throw new BadRequestException("Selected rooms must have an active booking in this booking group.");
+        }
+
+        List<RevenueEntry> selectedEntries = activeBookingEntries.stream()
+            .filter(entry -> requestedRoomIds.contains(entry.getRoom().getId()))
+            .toList();
+
+        for (RevenueEntry entry : selectedEntries) {
+            if (request.checkoutDate().isBefore(entry.getChargeFromDate())) {
+                throw new BadRequestException("Checkout date must be on or after the charge from date.");
+            }
+
+            entry.setCheckingOut(true);
+            entry.setCheckoutDate(request.checkoutDate());
+            entry.setCheckoutTime(request.checkoutTime());
+            entry.setRentUntilDate(request.checkoutDate());
+            entry.setRentDays(Math.toIntExact(ChronoUnit.DAYS.between(entry.getChargeFromDate(), request.checkoutDate()) + 1));
+        }
+
+        List<RevenueEntry> savedEntries = revenueEntryRepository.saveAll(selectedEntries);
+        revenueEntryRepository.flush();
+        selectedEntries.stream()
+            .map(entry -> entry.getRoom().getId())
+            .distinct()
+            .forEach(this::syncRoomStatusFromRevenueHistory);
+
+        return savedEntries.stream()
+            .map(this::toRevenueResponse)
+            .toList();
     }
 
     @Transactional

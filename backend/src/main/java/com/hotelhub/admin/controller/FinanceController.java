@@ -1,6 +1,7 @@
 package com.hotelhub.admin.controller;
 
 import com.hotelhub.admin.dto.finance.DashboardSummaryResponse;
+import com.hotelhub.admin.dto.finance.BookingCheckoutRequest;
 import com.hotelhub.admin.dto.finance.ExpenseRequest;
 import com.hotelhub.admin.dto.finance.ExpenseResponse;
 import com.hotelhub.admin.dto.finance.RevenueEntryRequest;
@@ -54,6 +55,16 @@ public class FinanceController {
         return financeService.listRevenueEntries(fromDate, toDate);
     }
 
+    @GetMapping("/revenue/bookings/{bookingGroupId}/active-rooms")
+    public List<RevenueEntryResponse> getActiveBookingRooms(@PathVariable UUID bookingGroupId) {
+        return financeService.getActiveBookingRooms(bookingGroupId);
+    }
+
+    @GetMapping("/revenue/bookings/{bookingGroupId}")
+    public List<RevenueEntryResponse> getRevenueBookingGroup(@PathVariable UUID bookingGroupId) {
+        return financeService.getRevenueBookingGroup(bookingGroupId);
+    }
+
     @GetMapping("/revenue/page")
     public PagedResponse<RevenueEntryResponse> listRevenuePage(
         @RequestParam(defaultValue = "daily") String filter,
@@ -89,6 +100,14 @@ public class FinanceController {
     @PutMapping("/revenue/{bookingGroupId}")
     public List<RevenueEntryResponse> updateRevenue(@PathVariable UUID bookingGroupId, @Valid @RequestBody RevenueEntryRequest request) {
         return financeService.updateRevenueEntry(bookingGroupId, request);
+    }
+
+    @PostMapping("/revenue/{bookingGroupId}/checkout")
+    public List<RevenueEntryResponse> checkoutRevenue(
+        @PathVariable UUID bookingGroupId,
+        @Valid @RequestBody BookingCheckoutRequest request
+    ) {
+        return financeService.checkoutBookingGroup(bookingGroupId, request);
     }
 
     @DeleteMapping("/revenue/{bookingGroupId}")

@@ -9,7 +9,7 @@ import { ModalDialog } from "../components/ModalDialog";
 import { SectionCard } from "../components/SectionCard";
 import { WorkspacePage } from "../components/WorkspacePage";
 import { useAuth } from "../contexts/AuthContext";
-import { formatCurrency, formatDate } from "../lib/formatters";
+import { formatCurrency, formatDate, today } from "../lib/formatters";
 import { clearFinanceListFilter, readFinanceListFilter, saveFinanceListFilter } from "../lib/financeListFilterStorage";
 import { NewRoomBookingPage } from "./NewRoomBookingPage";
 import type { PagedResponse, RevenueEntry } from "../types";
@@ -35,6 +35,11 @@ const initialPageState = {
   last: true
 };
 
+const currentTime = () => {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+};
+
 export const RevenuePage = () => {
   const { apiRequest } = useAuth();
   const [savedFilter] = useState(() => readFinanceListFilter("revenue"));
@@ -45,6 +50,13 @@ export const RevenuePage = () => {
   const [toDate, setToDate] = useState(savedFilter.toDate);
   const [pageState, setPageState] = useState(initialPageState);
   const [selectedBooking, setSelectedBooking] = useState<ConsolidatedBooking | null>(null);
+  const [checkoutBooking, setCheckoutBooking] = useState<ConsolidatedBooking | null>(null);
+  const [primaryCheckoutRoomId, setPrimaryCheckoutRoomId] = useState<string | null>(null);
+  const [checkoutRoomIds, setCheckoutRoomIds] = useState<string[]>([]);
+  const [checkoutDate, setCheckoutDate] = useState(today());
+  const [checkoutTime, setCheckoutTime] = useState(currentTime);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [bookingDialogMode, setBookingDialogMode] = useState<"create" | "edit" | null>(null);
   const [editingBooking, setEditingBooking] = useState<ConsolidatedBooking | null>(null);
   const [deleteBookingId, setDeleteBookingId] = useState<string | null>(null);
@@ -135,6 +147,92 @@ export const RevenuePage = () => {
       setError(deleteError instanceof Error ? deleteError.message : "Unable to delete revenue.");
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const openCheckoutDialog = async (booking: ConsolidatedBooking) => {
+    setCheckoutBusy(true);
+    setCheckoutError(null);
+    try {
+      const bookingEntries = await apiRequest<RevenueEntry[]>(`/api/v1/revenue/bookings/${booking.bookingGroupId}/active-rooms`);
+      const activeRoomIds = new Set(bookingEntries.map((entry) => entry.roomId));
+      const primaryRoomId = booking.entries.find((entry) => !entry.checkingOut && activeRoomIds.has(entry.roomId))?.roomId
+        ?? bookingEntries[0]?.roomId
+        ?? null;
+      setCheckoutBooking({ ...booking, entries: bookingEntries });
+      setPrimaryCheckoutRoomId(primaryRoomId);
+      setCheckoutRoomIds([]);
+      setCheckoutDate(today());
+      setCheckoutTime(currentTime());
+    } catch (checkoutLoadError) {
+      setError(checkoutLoadError instanceof Error ? checkoutLoadError.message : "Unable to load booking rooms.");
+    } finally {
+      setCheckoutBusy(false);
+    }
+  };
+
+  const openBookingDetails = async (booking: ConsolidatedBooking) => {
+    try {
+      const bookingEntries = await apiRequest<RevenueEntry[]>(`/api/v1/revenue/bookings/${booking.bookingGroupId}`);
+      setSelectedBooking({
+        ...booking,
+        entries: bookingEntries,
+        rooms: Array.from(new Set(bookingEntries.map((entry) => entry.roomNumber))),
+        totalRevenue: bookingEntries.reduce((total, entry) => total + entry.grossRevenue, 0),
+        maxDays: bookingEntries.reduce((max, entry) => Math.max(max, entry.rentDays), 0),
+        status: bookingEntries.some((entry) => !entry.checkingOut) ? "ACTIVE" : "CHECKED OUT"
+      });
+    } catch (detailsError) {
+      setError(detailsError instanceof Error ? detailsError.message : "Unable to load booking details.");
+    }
+  };
+
+  const activeCheckoutEntries = checkoutBooking
+    ? Array.from(new Map(checkoutBooking.entries.map((entry) => [entry.roomId, entry])).values())
+    : [];
+  const primaryCheckoutEntry = activeCheckoutEntries.find((entry) => entry.roomId === primaryCheckoutRoomId) ?? null;
+  const additionalCheckoutEntries = activeCheckoutEntries.filter((entry) => entry.roomId !== primaryCheckoutRoomId);
+  const roomIdsToCheckout = primaryCheckoutRoomId
+    ? Array.from(new Set([primaryCheckoutRoomId, ...checkoutRoomIds]))
+    : [];
+  const selectedCheckoutEntries = activeCheckoutEntries.filter((entry) => roomIdsToCheckout.includes(entry.roomId));
+  const minimumCheckoutDate = (checkoutBooking?.entries ?? [])
+    .filter((entry) => roomIdsToCheckout.includes(entry.roomId))
+    .reduce(
+    (minimum, entry) => (entry.chargeFromDate > minimum ? entry.chargeFromDate : minimum),
+    ""
+    );
+
+  const handleCheckout = async () => {
+    if (!checkoutBooking || !primaryCheckoutRoomId) {
+      setCheckoutError("There are no active rooms in this booking to check out.");
+      return;
+    }
+    if (minimumCheckoutDate && checkoutDate < minimumCheckoutDate) {
+      setCheckoutError("Checkout date must be on or after the charge-from date for the selected rooms.");
+      return;
+    }
+
+    setCheckoutBusy(true);
+    setCheckoutError(null);
+    try {
+      await apiRequest(`/api/v1/revenue/${checkoutBooking.bookingGroupId}/checkout`, {
+        method: "POST",
+        body: JSON.stringify({
+          roomIds: roomIdsToCheckout,
+          checkoutDate,
+          checkoutTime
+        })
+      });
+      const checkedOutRoomNumbers = selectedCheckoutEntries.map((entry) => entry.roomNumber).join(", ");
+      setCheckoutBooking(null);
+      setPrimaryCheckoutRoomId(null);
+      setSuccess(`Checked out room${selectedCheckoutEntries.length === 1 ? "" : "s"} ${checkedOutRoomNumbers}.`);
+      await loadData();
+    } catch (checkoutError) {
+      setCheckoutError(checkoutError instanceof Error ? checkoutError.message : "Unable to check out the selected rooms.");
+    } finally {
+      setCheckoutBusy(false);
     }
   };
 
@@ -271,7 +369,7 @@ export const RevenuePage = () => {
                       <button
                         type="button"
                         className="table-action-button table-action-button--icon revenue-booking-view"
-                        onClick={() => setSelectedBooking(booking)}
+                        onClick={() => void openBookingDetails(booking)}
                         aria-label={`View booking details for ${booking.guestName}`}
                         title="View details"
                       >
@@ -299,6 +397,16 @@ export const RevenuePage = () => {
                       >
                         Edit
                       </button>
+                      {booking.status === "ACTIVE" ? (
+                        <button
+                          type="button"
+                          className="table-action-button"
+                          onClick={() => void openCheckoutDialog(booking)}
+                          aria-label={`Check out rooms for ${booking.guestName}`}
+                        >
+                          Checkout
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className="table-action-button table-action-button--danger"
@@ -328,6 +436,92 @@ export const RevenuePage = () => {
           onSaved={() => void handleBookingSaved()}
           onCancel={closeBookingDialog}
         />
+      </ModalDialog>
+
+      <ModalDialog
+        isOpen={!!checkoutBooking}
+        title={`Check Out${checkoutBooking ? ` - ${checkoutBooking.guestName}` : ""}`}
+        onClose={() => {
+          if (!checkoutBusy) {
+            setCheckoutBooking(null);
+            setPrimaryCheckoutRoomId(null);
+            setCheckoutError(null);
+          }
+        }}
+      >
+        {checkoutBooking ? (
+          <div className="page-stack">
+            <SectionCard title="Selected room">
+              {primaryCheckoutEntry ? (
+                <p>Room {primaryCheckoutEntry.roomNumber} will be checked out.</p>
+              ) : (
+                <p>There are no active rooms left in this booking.</p>
+              )}
+            </SectionCard>
+
+            {additionalCheckoutEntries.length > 0 ? (
+              <SectionCard title="Also check out other rooms?">
+                <div className="stack-form">
+                  {additionalCheckoutEntries.map((entry) => (
+                    <label className="checkbox-field" key={entry.id}>
+                      <input
+                        type="checkbox"
+                        checked={checkoutRoomIds.includes(entry.roomId)}
+                        onChange={(event) => {
+                          setCheckoutRoomIds((current) => event.target.checked
+                            ? [...current, entry.roomId]
+                            : current.filter((roomId) => roomId !== entry.roomId));
+                          setCheckoutError(null);
+                        }}
+                      />
+                      <span>Room {entry.roomNumber}</span>
+                    </label>
+                  ))}
+                </div>
+              </SectionCard>
+            ) : null}
+
+            <div className="form-grid">
+              <label className="field">
+                <span>Checkout Date</span>
+                <input
+                  type="date"
+                  value={checkoutDate}
+                  min={minimumCheckoutDate || undefined}
+                  onChange={(event) => setCheckoutDate(event.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span>Checkout Time</span>
+                <input type="time" value={checkoutTime} onChange={(event) => setCheckoutTime(event.target.value)} />
+              </label>
+            </div>
+
+            {checkoutError ? <div className="alert alert--danger">{checkoutError}</div> : null}
+
+            <div className="button-row">
+              <IonButton onClick={() => void handleCheckout()} disabled={checkoutBusy || activeCheckoutEntries.length === 0}>
+                {checkoutBusy
+                  ? "Checking out..."
+                  : checkoutRoomIds.length > 0
+                    ? `Check Out ${roomIdsToCheckout.length} Rooms`
+                    : `Check Out Room ${primaryCheckoutEntry?.roomNumber ?? ""}`}
+              </IonButton>
+              <IonButton
+                fill="outline"
+                color="medium"
+                onClick={() => {
+                  setCheckoutBooking(null);
+                  setPrimaryCheckoutRoomId(null);
+                  setCheckoutError(null);
+                }}
+                disabled={checkoutBusy}
+              >
+                Cancel
+              </IonButton>
+            </div>
+          </div>
+        ) : null}
       </ModalDialog>
 
       <ModalDialog
