@@ -5,6 +5,7 @@ import { ROOM_STATUS_OPTIONS, type Room, type RoomStatus } from "../types";
 interface RoomFormState {
   roomNumber: string;
   roomType: string;
+  airConditioned: boolean;
   floorNumber: string;
   maxOccupancy: string;
   status: RoomStatus;
@@ -17,6 +18,7 @@ interface RoomFormProps {
   onSubmit: (payload: {
     roomNumber: string;
     roomType: string;
+    airConditioned: boolean;
     floorNumber: number;
     maxOccupancy: number;
     status: RoomStatus;
@@ -29,6 +31,7 @@ interface RoomFormProps {
 const initialFormState = (room?: Room | null): RoomFormState => ({
   roomNumber: room?.roomNumber ?? "",
   roomType: room?.roomType ?? "",
+  airConditioned: room?.airConditioned ?? false,
   floorNumber: String(room?.floorNumber ?? 1),
   maxOccupancy: String(room?.maxOccupancy ?? 2),
   status: room?.status ?? "AVAILABLE",
@@ -51,6 +54,7 @@ export const RoomForm = ({ room, onSubmit, onCancel }: RoomFormProps) => {
       await onSubmit({
         roomNumber: form.roomNumber,
         roomType: form.roomType,
+        airConditioned: form.airConditioned,
         floorNumber: Number(form.floorNumber),
         maxOccupancy: Number(form.maxOccupancy),
         status: form.status,
@@ -75,6 +79,13 @@ export const RoomForm = ({ room, onSubmit, onCancel }: RoomFormProps) => {
         <label className="field">
           <span>Room Type</span>
           <input value={form.roomType} onChange={(event) => setForm({ ...form, roomType: event.target.value })} />
+        </label>
+        <label className="field">
+          <span>Air Conditioning</span>
+          <select value={form.airConditioned ? "AC" : "NON_AC"} onChange={(event) => setForm({ ...form, airConditioned: event.target.value === "AC" })}>
+            <option value="AC">AC</option>
+            <option value="NON_AC">Non AC</option>
+          </select>
         </label>
         <label className="field">
           <span>Floor</span>

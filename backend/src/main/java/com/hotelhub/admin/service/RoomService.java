@@ -87,6 +87,7 @@ public class RoomService {
     private void applyRoomRequest(Room room, RoomRequest request) {
         room.setRoomNumber(request.roomNumber().trim().toUpperCase());
         room.setRoomType(request.roomType().trim());
+        room.setAirConditioned(request.airConditioned());
         room.setFloorNumber(request.floorNumber());
         room.setMaxOccupancy(request.maxOccupancy());
         room.setStatus(request.status());
@@ -101,6 +102,7 @@ public class RoomService {
             room.getImportId(),
             room.getRoomNumber(),
             room.getRoomType(),
+            room.isAirConditioned(),
             room.getFloorNumber(),
             room.getMaxOccupancy(),
             room.getStatus().name(),

@@ -34,6 +34,9 @@ public class Room extends BaseEntity {
     @Column(nullable = false, length = 80)
     private String roomType;
 
+    @Column(name = "air_conditioned", nullable = false)
+    private boolean airConditioned;
+
     @Column(nullable = false)
     private Integer floorNumber;
 
