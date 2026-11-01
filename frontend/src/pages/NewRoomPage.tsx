@@ -2,6 +2,7 @@ import { IonButton } from "@ionic/react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { SectionCard } from "../components/SectionCard";
+import { AppSelect } from "../components/AppSelect";
 import { WorkspacePage } from "../components/WorkspacePage";
 import { useAuth } from "../contexts/AuthContext";
 import { ROOM_STATUS_OPTIONS, type Room, type RoomStatus } from "../types";
@@ -133,14 +134,11 @@ export const NewRoomPage = () => {
                 <span>Room Type</span>
                 <input value={form.roomType} onChange={(event) => setForm({ ...form, roomType: event.target.value })} />
               </label>
-              <label className="field">
+              <div className="field">
                 <span>Air Conditioning</span>
-                <select value={form.airConditioned ? "AC" : "NON_AC"} onChange={(event) => setForm({ ...form, airConditioned: event.target.value === "AC" })}>
-                  <option value="AC">AC</option>
-                  <option value="NON_AC">Non AC</option>
-                </select>
-              </label>
-              <label className="field">
+                <AppSelect value={form.airConditioned ? "AC" : "NON_AC"} onValueChange={(value) => setForm({ ...form, airConditioned: value === "AC" })} ariaLabel="Air conditioning" options={[{ value: "AC", label: "AC" }, { value: "NON_AC", label: "Non AC" }]} />
+              </div>
+              <div className="field">
                 <span>Floor</span>
                 <input
                   type="number"
@@ -148,7 +146,7 @@ export const NewRoomPage = () => {
                   value={form.floorNumber}
                   onChange={(event) => setForm({ ...form, floorNumber: event.target.value })}
                 />
-              </label>
+              </div>
               <label className="field">
                 <span>Max Occupancy</span>
                 <input
@@ -158,16 +156,10 @@ export const NewRoomPage = () => {
                   onChange={(event) => setForm({ ...form, maxOccupancy: event.target.value })}
                 />
               </label>
-              <label className="field">
+              <div className="field">
                 <span>Status</span>
-                <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as RoomStatus })}>
-                  {ROOM_STATUS_OPTIONS.map((status) => (
-                    <option key={status} value={status}>
-                      {status.replace("_", " ")}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <AppSelect value={form.status} onValueChange={(status) => setForm({ ...form, status: status as RoomStatus })} ariaLabel="Room status" options={ROOM_STATUS_OPTIONS.map((status) => ({ value: status, label: status.replace("_", " ") }))} />
+              </div>
               <label className="field">
                 <span>Room Rent</span>
                 <input

@@ -1,5 +1,6 @@
 import { IonButton } from "@ionic/react";
 import { useState } from "react";
+import { AppSelect } from "./AppSelect";
 import { today } from "../lib/formatters";
 import { EXPENSE_CATEGORY_OPTIONS, type ExpenseCategory, type ExpenseEntry, type Room } from "../types";
 
@@ -66,31 +67,21 @@ export const ExpenseForm = ({ expense, rooms, onSubmit, onCancel }: ExpenseFormP
     <form className="stack-form" onSubmit={handleSubmit}>
       {error ? <div className="alert alert--danger">{error}</div> : null}
       <div className="form-grid">
-        <label className="field">
+        <div className="field">
           <span>Room (Optional)</span>
-          <select value={form.roomId} onChange={(event) => setForm({ ...form, roomId: event.target.value })}>
-            <option value="">Property-level expense</option>
-            {rooms.map((room) => (
-              <option key={room.id} value={room.id}>
-                {room.roomNumber} - {room.roomType}
-              </option>
-            ))}
-          </select>
-        </label>
+          <AppSelect value={form.roomId} onValueChange={(roomId) => setForm({ ...form, roomId })} ariaLabel="Room" options={[
+            { value: "", label: "Property-level expense" },
+            ...rooms.map((room) => ({ value: room.id, label: `${room.roomNumber} - ${room.roomType}` }))
+          ]} />
+        </div>
         <label className="field">
           <span>Expense Date</span>
           <input type="date" value={form.expenseDate} onChange={(event) => setForm({ ...form, expenseDate: event.target.value })} />
         </label>
-        <label className="field">
+        <div className="field">
           <span>Category</span>
-          <select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value as ExpenseCategory })}>
-            {EXPENSE_CATEGORY_OPTIONS.map((category) => (
-              <option key={category} value={category}>
-                {category.replace("_", " ")}
-              </option>
-            ))}
-          </select>
-        </label>
+          <AppSelect value={form.category} onValueChange={(category) => setForm({ ...form, category: category as ExpenseCategory })} ariaLabel="Expense category" options={EXPENSE_CATEGORY_OPTIONS.map((category) => ({ value: category, label: category.replace("_", " ") }))} />
+        </div>
         <label className="field">
           <span>Vendor</span>
           <input value={form.vendorName} onChange={(event) => setForm({ ...form, vendorName: event.target.value })} required />

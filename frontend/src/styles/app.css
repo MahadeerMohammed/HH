@@ -4114,6 +4114,188 @@ tbody td {
   font-size: 0.88rem;
 }
 
+/* Consistent, touch-friendly native dropdowns throughout the app. */
+select {
+  min-height: 48px;
+  padding: 0.75rem 2.75rem 0.75rem 0.95rem;
+  border: 1px solid var(--color-line, rgba(44, 93, 101, 0.18));
+  border-radius: var(--radius-panel, 12px);
+  background-color: var(--color-panel-solid, #fff);
+  color: var(--color-ink, #17262b);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+select:hover:not(:disabled) {
+  border-color: rgba(23, 107, 115, 0.42);
+  background-color: #fbfefe;
+}
+
+select:focus-visible {
+  outline: none;
+  border-color: var(--color-primary, #176b73);
+  box-shadow: 0 0 0 4px rgba(23, 107, 115, 0.12);
+}
+
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+select option {
+  padding: 0.65rem;
+  background: #fff;
+  color: #17262b;
+}
+
+.field ion-select.app-select {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--color-line, rgba(44, 93, 101, 0.18));
+  border-radius: var(--radius-panel, 12px);
+  background: var(--color-panel-solid, #fff);
+  color: var(--color-ink, #17262b);
+  font-size: 0.95rem;
+  font-weight: 650;
+  --padding-start: 0.95rem;
+  --padding-end: 0.9rem;
+  --placeholder-color: var(--color-muted, #64777d);
+  --placeholder-opacity: 1;
+  --highlight-color-focused: var(--color-primary, #176b73);
+}
+
+.field > button.app-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7rem 0.85rem 0.7rem 0.95rem;
+  border: 1px solid var(--color-line, rgba(44, 93, 101, 0.18));
+  border-radius: var(--radius-panel, 12px);
+  background: var(--color-panel-solid, #fff);
+  color: var(--color-ink, #17262b);
+  text-align: left;
+  font-size: 0.95rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.field > button.app-select:hover,
+.field > button.app-select--open {
+  border-color: rgba(23, 107, 115, 0.48);
+  background: #fbfefe;
+}
+
+.field > button.app-select:focus-visible {
+  outline: none;
+  border-color: var(--color-primary, #176b73);
+  box-shadow: 0 0 0 4px rgba(23, 107, 115, 0.12);
+}
+
+.app-select__placeholder {
+  color: var(--color-muted, #64777d);
+  font-weight: 550;
+}
+
+.field > button.app-select ion-icon {
+  flex: 0 0 auto;
+  color: var(--color-primary, #176b73);
+  font-size: 1.1rem;
+  transition: transform 140ms ease;
+}
+
+.field > button.app-select--open ion-icon {
+  transform: rotate(180deg);
+}
+
+.app-select-menu {
+  position: fixed;
+  z-index: 11000;
+  display: grid;
+  gap: 0.2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem;
+  border: 1px solid var(--color-line, rgba(44, 93, 101, 0.18));
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 44px rgba(16, 55, 60, 0.22);
+  -webkit-overflow-scrolling: touch;
+}
+
+.app-select-menu__option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink, #17262b);
+  text-align: left;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-select-menu__option:hover,
+.app-select-menu__option:focus-visible {
+  outline: none;
+  background: rgba(23, 107, 115, 0.08);
+}
+
+.app-select-menu__option--selected {
+  background: rgba(23, 107, 115, 0.1);
+  color: var(--color-primary-dark, #0f424a);
+  font-weight: 800;
+}
+
+.field ion-select.app-select:focus-within,
+.field ion-select.app-select.ion-focused {
+  border-color: var(--color-primary, #176b73);
+  box-shadow: 0 0 0 4px rgba(23, 107, 115, 0.12);
+}
+
+ion-popover.app-select-popover {
+  --width: min(22rem, calc(100vw - 2rem));
+  --max-height: min(60vh, 28rem);
+  --backdrop-opacity: 0.18;
+  --background: #fff;
+  --box-shadow: 0 16px 44px rgba(16, 55, 60, 0.2);
+  --border-radius: 14px;
+}
+
+ion-popover.app-select-popover ion-item {
+  --min-height: 46px;
+  --background: #fff;
+  --background-hover: #edf6f5;
+  --background-focused: #edf6f5;
+  --color: #17262b;
+  --padding-start: 0.9rem;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  select {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .field ion-select.app-select {
+    min-height: 48px;
+    font-size: 16px;
+  }
+}
+
 .dashboard-finance-metrics {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
