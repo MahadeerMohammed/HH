@@ -26,6 +26,7 @@ model Room {
   id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   roomNumber    String         @unique @map("room_number") @db.VarChar(50)
   roomType      String         @map("room_type") @db.VarChar(80)
+  airConditioned Boolean        @default(false) @map("air_conditioned")
   floorNumber   Int            @map("floor_number")
   maxOccupancy  Int            @map("max_occupancy")
   status        String         @db.VarChar(30)

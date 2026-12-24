@@ -46,7 +46,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class ExcelTransferService {
 
     private static final String[] ROOM_HEADERS = {
-        "Import ID", "Room Number", "Room Type", "Floor Number", "Max Occupancy", "Status", "Room Rent", "Notes", "Active", "Updated At"
+        "Import ID", "Room Number", "Room Type", "Air Conditioning", "Floor Number", "Max Occupancy", "Status", "Room Rent", "Notes", "Active", "Updated At"
     };
     private static final String[] REVENUE_HEADERS = {
         "Import ID", "Booking Group ID", "Room Number", "Check In Date", "Check In Time", "Charge From Date", "Rent Until Date",
@@ -78,6 +78,7 @@ public class ExcelTransferService {
             text(room.getImportId()),
             text(room.getRoomNumber()),
             text(room.getRoomType()),
+            room.isAirConditioned() ? "AC" : "Non AC",
             text(room.getFloorNumber()),
             text(room.getMaxOccupancy()),
             room.getStatus().name(),
@@ -149,6 +150,8 @@ public class ExcelTransferService {
             room.setImportId(importId);
             room.setRoomNumber(roomNumber == null ? null : roomNumber.trim().toUpperCase());
             room.setRoomType(required(row, "Room Type", parsed.errors()));
+            String airConditioning = optional(row, "Air Conditioning");
+            room.setAirConditioned("AC".equalsIgnoreCase(airConditioning) || "true".equalsIgnoreCase(airConditioning));
             room.setFloorNumber(integer(row, "Floor Number", parsed.errors()));
             room.setMaxOccupancy(integer(row, "Max Occupancy", parsed.errors()));
             room.setStatus(enumValue(row, "Status", RoomStatus.class, parsed.errors()));

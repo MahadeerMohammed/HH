@@ -30,8 +30,7 @@ public interface RevenueEntryRepository extends JpaRepository<RevenueEntry, UUID
         Pageable pageable
     );
 
-    @EntityGraph(attributePaths = "room")
-    List<RevenueEntry> findByRoomIdOrderByCreatedAtDesc(UUID roomId);
+    boolean existsByRoom_IdAndCheckingOutFalse(UUID roomId);
 
     @EntityGraph(attributePaths = "room")
     List<RevenueEntry> findByBookingGroupId(UUID bookingGroupId);

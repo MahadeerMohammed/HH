@@ -17,6 +17,7 @@ export interface Room {
   importId: string;
   roomNumber: string;
   roomType: string;
+  airConditioned: boolean;
   floorNumber: number;
   maxOccupancy: number;
   status: RoomStatus;

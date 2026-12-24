@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 public record RoomRequest(
     @NotBlank @Size(max = 50) String roomNumber,
     @NotBlank @Size(max = 80) String roomType,
+    @NotNull Boolean airConditioned,
     @NotNull @Min(0) @Max(200) Integer floorNumber,
     @NotNull @Min(1) @Max(20) Integer maxOccupancy,
     @NotNull RoomStatus status,

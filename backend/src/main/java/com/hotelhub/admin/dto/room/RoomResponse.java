@@ -9,6 +9,7 @@ public record RoomResponse(
     UUID importId,
     String roomNumber,
     String roomType,
+    boolean airConditioned,
     Integer floorNumber,
     Integer maxOccupancy,
     String status,

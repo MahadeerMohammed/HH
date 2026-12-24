@@ -68,6 +68,7 @@ export const RoomsPage = () => {
   const handleSaveRoom = async (payload: {
     roomNumber: string;
     roomType: string;
+    airConditioned: boolean;
     floorNumber: number;
     maxOccupancy: number;
     status: Room["status"];
@@ -144,7 +145,7 @@ export const RoomsPage = () => {
                     <td data-label="Room">
                       <strong>{room.roomNumber}</strong>
                       <small>
-                        {room.roomType} - Floor {room.floorNumber} - {room.maxOccupancy} guests
+                        {room.roomType} - {room.airConditioned ? "AC" : "Non AC"} - Floor {room.floorNumber} - {room.maxOccupancy} guests
                       </small>
                     </td>
                     <td data-label="Status">

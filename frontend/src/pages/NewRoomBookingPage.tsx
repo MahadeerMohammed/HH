@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { SectionCard } from "../components/SectionCard";
 import { WorkspacePage } from "../components/WorkspacePage";
+import { AppSelect } from "../components/AppSelect";
 import { useAuth } from "../contexts/AuthContext";
 import { formatCurrency, formatDate, today } from "../lib/formatters";
 import type { RevenueEntry, Room } from "../types";
@@ -385,14 +386,10 @@ export const NewRoomBookingPage = ({ embedded = false, editEntries = null, onSav
           {!editBookingGroupId && !lockedGuestEntry && !hasOccupiedInSelection && linkableGuestOptions.length > 0 && (
             <div className="field">
               <span>Link To Existing Guest (Optional)</span>
-              <select onChange={(e) => handleLinkGuest(e.target.value)} defaultValue="">
-                <option value="">-- New Guest / Unlink --</option>
-                {linkableGuestOptions.map(({ entry, roomNumbers }) => (
-                  <option key={entry.bookingGroupId} value={entry.bookingGroupId}>
-                    Rooms {roomNumbers.join(", ")} - {entry.guestName}
-                  </option>
-                ))}
-              </select>
+              <AppSelect value="" onValueChange={handleLinkGuest} ariaLabel="Link to existing guest" placeholder="New Guest / Unlink" options={[
+                { value: "", label: "New Guest / Unlink" },
+                ...linkableGuestOptions.map(({ entry, roomNumbers }) => ({ value: entry.bookingGroupId, label: `Rooms ${roomNumbers.join(", ")} - ${entry.guestName}` }))
+              ]} />
             </div>
           )}
 

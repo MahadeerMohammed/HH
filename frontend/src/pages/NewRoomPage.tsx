@@ -2,6 +2,7 @@ import { IonButton } from "@ionic/react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { SectionCard } from "../components/SectionCard";
+import { AppSelect } from "../components/AppSelect";
 import { WorkspacePage } from "../components/WorkspacePage";
 import { useAuth } from "../contexts/AuthContext";
 import { ROOM_STATUS_OPTIONS, type Room, type RoomStatus } from "../types";
@@ -9,6 +10,7 @@ import { ROOM_STATUS_OPTIONS, type Room, type RoomStatus } from "../types";
 interface RoomFormState {
   roomNumber: string;
   roomType: string;
+  airConditioned: boolean;
   floorNumber: string;
   maxOccupancy: string;
   status: RoomStatus;
@@ -19,6 +21,7 @@ interface RoomFormState {
 const initialFormState: RoomFormState = {
   roomNumber: "",
   roomType: "",
+  airConditioned: false,
   floorNumber: "1",
   maxOccupancy: "2",
   status: "AVAILABLE",
@@ -47,6 +50,7 @@ export const NewRoomPage = () => {
           setForm({
             roomNumber: room.roomNumber,
             roomType: room.roomType,
+            airConditioned: room.airConditioned,
             floorNumber: String(room.floorNumber),
             maxOccupancy: String(room.maxOccupancy),
             status: room.status,
@@ -74,6 +78,7 @@ export const NewRoomPage = () => {
     const payload = {
       roomNumber: form.roomNumber,
       roomType: form.roomType,
+      airConditioned: form.airConditioned,
       floorNumber: Number(form.floorNumber),
       maxOccupancy: Number(form.maxOccupancy),
       status: form.status,
@@ -129,7 +134,11 @@ export const NewRoomPage = () => {
                 <span>Room Type</span>
                 <input value={form.roomType} onChange={(event) => setForm({ ...form, roomType: event.target.value })} />
               </label>
-              <label className="field">
+              <div className="field">
+                <span>Air Conditioning</span>
+                <AppSelect value={form.airConditioned ? "AC" : "NON_AC"} onValueChange={(value) => setForm({ ...form, airConditioned: value === "AC" })} ariaLabel="Air conditioning" options={[{ value: "AC", label: "AC" }, { value: "NON_AC", label: "Non AC" }]} />
+              </div>
+              <div className="field">
                 <span>Floor</span>
                 <input
                   type="number"
@@ -137,7 +146,7 @@ export const NewRoomPage = () => {
                   value={form.floorNumber}
                   onChange={(event) => setForm({ ...form, floorNumber: event.target.value })}
                 />
-              </label>
+              </div>
               <label className="field">
                 <span>Max Occupancy</span>
                 <input
@@ -147,16 +156,10 @@ export const NewRoomPage = () => {
                   onChange={(event) => setForm({ ...form, maxOccupancy: event.target.value })}
                 />
               </label>
-              <label className="field">
+              <div className="field">
                 <span>Status</span>
-                <select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as RoomStatus })}>
-                  {ROOM_STATUS_OPTIONS.map((status) => (
-                    <option key={status} value={status}>
-                      {status.replace("_", " ")}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <AppSelect value={form.status} onValueChange={(status) => setForm({ ...form, status: status as RoomStatus })} ariaLabel="Room status" options={ROOM_STATUS_OPTIONS.map((status) => ({ value: status, label: status.replace("_", " ") }))} />
+              </div>
               <label className="field">
                 <span>Room Rent</span>
                 <input
