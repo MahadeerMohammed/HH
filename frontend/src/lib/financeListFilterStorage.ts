@@ -22,7 +22,7 @@ export const readFinanceListFilter = (list: "revenue" | "expenses"): SavedFinanc
     }
 
     const parsed = JSON.parse(value) as Partial<SavedFinanceListFilter>;
-    const validPeriods: FinanceFilterPeriod[] = ["daily", "weekly", "monthly", "yearly", "custom"];
+    const validPeriods: FinanceFilterPeriod[] = ["daily", "weekly", "monthly", "yearly", "custom", "all"];
     return {
       period: validPeriods.includes(parsed.period as FinanceFilterPeriod) ? parsed.period as FinanceFilterPeriod : "daily",
       fromDate: typeof parsed.fromDate === "string" ? parsed.fromDate : "",

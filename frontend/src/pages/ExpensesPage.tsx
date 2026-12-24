@@ -27,7 +27,7 @@ export const ExpensesPage = () => {
   const [expenses, setExpenses] = useState<ExpenseEntry[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filterPeriod, setFilterPeriod] = useState<FinanceFilterPeriod>(savedFilter.period);
+  const [filterPeriod, setFilterPeriod] = useState<FinanceFilterPeriod>("daily");
   const [fromDate, setFromDate] = useState(savedFilter.fromDate);
   const [toDate, setToDate] = useState(savedFilter.toDate);
   const [pageState, setPageState] = useState(initialPageState);

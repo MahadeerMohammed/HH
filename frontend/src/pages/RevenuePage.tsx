@@ -45,7 +45,7 @@ export const RevenuePage = () => {
   const [savedFilter] = useState(() => readFinanceListFilter("revenue"));
   const [entries, setEntries] = useState<RevenueEntry[]>([]);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filterPeriod, setFilterPeriod] = useState<FinanceFilterPeriod>(savedFilter.period);
+  const [filterPeriod, setFilterPeriod] = useState<FinanceFilterPeriod>("daily");
   const [fromDate, setFromDate] = useState(savedFilter.fromDate);
   const [toDate, setToDate] = useState(savedFilter.toDate);
   const [pageState, setPageState] = useState(initialPageState);

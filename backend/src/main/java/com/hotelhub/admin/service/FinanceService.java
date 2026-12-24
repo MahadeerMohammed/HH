@@ -87,11 +87,10 @@ public class FinanceService {
     @Transactional(readOnly = true)
     public PagedResponse<RevenueEntryResponse> listRevenueEntriesPage(String filter, LocalDate fromDate, LocalDate toDate, int page) {
         FilterRange range = resolveFilterRange(filter, fromDate, toDate);
-        Page<RevenueEntry> result = revenueEntryRepository.findPageByCheckInDateBetween(
-            range.from(),
-            range.to(),
-            PageRequest.of(Math.max(page, 0), range.pageSize(), Sort.by(Sort.Direction.DESC, "checkInDate", "createdAt"))
-        );
+        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), range.pageSize(), Sort.by(Sort.Direction.DESC, "checkInDate", "createdAt"));
+        Page<RevenueEntry> result = range.all()
+            ? revenueEntryRepository.findAll(pageRequest)
+            : revenueEntryRepository.findPageByCheckInDateBetween(range.from(), range.to(), pageRequest);
         return toPagedResponse(result.map(this::toRevenueResponse));
     }
 
@@ -275,11 +274,10 @@ public class FinanceService {
     @Transactional(readOnly = true)
     public PagedResponse<ExpenseResponse> listExpensesPage(String filter, LocalDate fromDate, LocalDate toDate, int page) {
         FilterRange range = resolveFilterRange(filter, fromDate, toDate);
-        Page<Expense> result = expenseRepository.findPageByExpenseDateBetween(
-            range.from(),
-            range.to(),
-            PageRequest.of(Math.max(page, 0), range.pageSize(), Sort.by(Sort.Direction.DESC, "expenseDate", "createdAt"))
-        );
+        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), range.pageSize(), Sort.by(Sort.Direction.DESC, "expenseDate", "createdAt"));
+        Page<Expense> result = range.all()
+            ? expenseRepository.findAll(pageRequest)
+            : expenseRepository.findPageByExpenseDateBetween(range.from(), range.to(), pageRequest);
         return toPagedResponse(result.map(this::toExpenseResponse));
     }
 
@@ -554,18 +552,19 @@ public class FinanceService {
         String normalized = filter == null || filter.isBlank() ? "daily" : filter.trim().toLowerCase();
         LocalDate today = LocalDate.now();
         return switch (normalized) {
+            case "all" -> new FilterRange(null, null, 30, true);
             case "custom", "date_range", "date-range" -> {
                 DateRange range = resolveRange(fromDate, toDate);
-                yield new FilterRange(range.from(), range.to(), 15);
+                yield new FilterRange(range.from(), range.to(), 15, false);
             }
             case "weekly" -> {
                 LocalDate from = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
-                yield new FilterRange(from, from.plusDays(6), 10);
+                yield new FilterRange(from, from.plusDays(6), 10, false);
             }
-            case "monthly" -> new FilterRange(today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()), 15);
-            case "yearly" -> new FilterRange(today.withDayOfYear(1), today.withDayOfYear(today.lengthOfYear()), 30);
-            case "daily" -> new FilterRange(today, today, 5);
-            default -> throw new BadRequestException("Unsupported filter. Use daily, weekly, monthly, yearly, or custom.");
+            case "monthly" -> new FilterRange(today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()), 15, false);
+            case "yearly" -> new FilterRange(today.withDayOfYear(1), today.withDayOfYear(today.lengthOfYear()), 30, false);
+            case "daily" -> new FilterRange(today, today, 5, false);
+            default -> throw new BadRequestException("Unsupported filter. Use daily, weekly, monthly, yearly, custom, or all.");
         };
     }
 
@@ -599,6 +598,6 @@ public class FinanceService {
     private record DateRange(LocalDate from, LocalDate to) {
     }
 
-    private record FilterRange(LocalDate from, LocalDate to, int pageSize) {
+    private record FilterRange(LocalDate from, LocalDate to, int pageSize, boolean all) {
     }
 }

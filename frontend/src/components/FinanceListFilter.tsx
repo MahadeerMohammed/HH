@@ -10,7 +10,7 @@ import {
   refreshOutline
 } from "ionicons/icons";
 
-export type FinanceFilterPeriod = "daily" | "weekly" | "monthly" | "yearly" | "custom";
+export type FinanceFilterPeriod = "daily" | "weekly" | "monthly" | "yearly" | "custom" | "all";
 
 interface PageState {
   page: number;
@@ -38,11 +38,12 @@ interface FinanceListFilterProps {
 }
 
 const periodLabels: Record<FinanceFilterPeriod, string> = {
-  daily: "Daily",
+  daily: "Today",
   weekly: "Weekly",
   monthly: "Monthly",
   yearly: "Yearly",
-  custom: "Date Range"
+  custom: "Date Range",
+  all: "All"
 };
 
 interface DatePickerPosition {
